@@ -7,7 +7,12 @@ bp = Blueprint("api", __name__)
 
 
 def _to_dict(row):
-    return {"id": row["id"], "title": row["title"], "done": bool(row["done"])}
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "done": bool(row["done"]),
+        "priorite": row["priority"],
+    }
 
 
 @bp.get("/health")
@@ -24,11 +29,16 @@ def list_tasks():
 @bp.post("/tasks")
 def create_task():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify(error="Le corps de la requête doit être un objet JSON"), 400
     title = str(data.get("title", "")).strip()
     if not title:
         return jsonify(error="Le champ 'title' est obligatoire"), 400
+    priority = data.get("priorite", "normale")
+    if priority not in ("basse", "normale", "haute"):
+        return jsonify(error="Le champ 'priorite' doit valoir basse, normale ou haute"), 400
     db = get_db()
-    cur = db.execute("INSERT INTO tasks (title) VALUES (?)", (title,))
+    cur = db.execute("INSERT INTO tasks (title, priority) VALUES (?, ?)", (title, priority))
     db.commit()
     row = db.execute("SELECT * FROM tasks WHERE id = ?", (cur.lastrowid,)).fetchone()
     return jsonify(_to_dict(row)), 201
