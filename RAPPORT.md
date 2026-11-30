@@ -26,6 +26,14 @@ Le test de push direct a renvoyé `GH013`. Le commit d’essai a été retiré d
 
 La [PR sur la priorité des tâches](https://github.com/itsaam/vincitasks/pull/2) a été relue localement, puis approuvée avec un commentaire sur GitHub avant sa fusion. Les 6 tests initiaux puis les 8 tests après ajout de la priorité ont réussi sous Python 3.12, ainsi que Ruff. L’API a aussi été vérifiée en HTTP avec une base SQLite existante et redémarrée.
 
+### TP 1B · Premier pipeline CI
+
+Le [premier run](https://github.com/itsaam/vincitasks/actions/runs/46430761494) sur Python 3.12 a validé Ruff et les 8 tests. Le job a duré 10 s, dont 5 s pour `pip install`.
+
+Dans le [run volontairement en échec](https://github.com/itsaam/vincitasks/actions/runs/46430841864), le test `test_health` attendait `ko` alors que l’API renvoyait `ok`. Le log indique `FAILED tests/test_tasks.py::test_health - AssertionError: assert 'ok' == 'ko'`. L’échec a été constaté 18 s après la fin du push (13:40:46 → 13:41:04 UTC). Ce retour rapide aide l’équipe à isoler le commit en cause et à corriger le problème avant la fusion.
+
+Le commit fautif a été annulé avec `git revert`. Le [run suivant](https://github.com/itsaam/vincitasks/actions/runs/46430929810) est revenu au vert.
+
 ## Jour 2 – Build, versionnement et déploiement continu
 
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
