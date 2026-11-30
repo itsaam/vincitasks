@@ -26,6 +26,37 @@ Le test de push direct a renvoyé `GH013`. Le commit d’essai a été retiré d
 
 La [PR sur la priorité des tâches](https://github.com/itsaam/vincitasks/pull/2) a été relue localement, puis approuvée avec un commentaire sur GitHub avant sa fusion. Les 6 tests initiaux puis les 8 tests après ajout de la priorité ont réussi sous Python 3.12, ainsi que Ruff. L’API a aussi été vérifiée en HTTP avec une base SQLite existante et redémarrée.
 
+### TP 1B · Premier pipeline CI
+
+Le [premier run](https://github.com/itsaam/vincitasks/actions/runs/46430761494) sur Python 3.12 a validé Ruff et les 8 tests. Le job a duré 10 s, dont 5 s pour `pip install`.
+
+Dans le [run volontairement en échec](https://github.com/itsaam/vincitasks/actions/runs/46430841864), le test `test_health` attendait `ko` alors que l’API renvoyait `ok`. Le log indique `FAILED tests/test_tasks.py::test_health - AssertionError: assert 'ok' == 'ko'`. L’échec a été constaté 18 s après la fin du push (13:40:46 → 13:41:04 UTC). Ce retour rapide aide l’équipe à isoler le commit en cause et à corriger le problème avant la fusion.
+
+Le commit fautif a été annulé avec `git revert`. Le [run suivant](https://github.com/itsaam/vincitasks/actions/runs/46430929810) est revenu au vert.
+
+### TP 1C · Industrialisation du pipeline
+
+Le job Ruff doit réussir avant les tests sur Python 3.11 et 3.12. Chaque job de test publie son rapport JUnit. Les deux archives sont disponibles même sur le [run en échec de l’étape 12](https://github.com/itsaam/vincitasks/actions/runs/46431691070).
+
+#### Mesures de `pip install`
+
+| Exécution | Python 3.11 | Python 3.12 |
+| --- | ---: | ---: |
+| Sans cache | [8 s](https://github.com/itsaam/vincitasks/actions/runs/46431128372/job/141891097042) | [7 s](https://github.com/itsaam/vincitasks/actions/runs/46431128372/job/141891097121) |
+| Premier passage avec cache activé, cache vide | [5 s](https://github.com/itsaam/vincitasks/actions/runs/46431291588/job/141891670031) | [4 s](https://github.com/itsaam/vincitasks/actions/runs/46431291588/job/141891670084) |
+| Première relance, cache restauré | [4 s](https://github.com/itsaam/vincitasks/actions/runs/46431291588/job/141892057441) | [3 s](https://github.com/itsaam/vincitasks/actions/runs/46431291588/job/141892057379) |
+| Deuxième relance, cache restauré | [2 s](https://github.com/itsaam/vincitasks/actions/runs/46431291588/job/141892495095) | [3 s](https://github.com/itsaam/vincitasks/actions/runs/46431291588/job/141892495066) |
+
+Les durées viennent de l’étape `pip install` des jobs GitHub Actions. Les logs confirment que le premier passage a créé les deux caches et que les deux relances les ont restaurés. La première restauration a réduit l’installation de 1 s sur chaque version par rapport au passage à froid. Les temps varient aussi entre les runners, comme le montre l’écart entre les deux exécutions parties sans cache réutilisable.
+
+#### Protection de `main`
+
+Le [ruleset](https://github.com/itsaam/vincitasks/rules/28384939) exige `Lint (ruff)`, `Test (Python 3.11)` et `Test (Python 3.12)`. La branche de la PR doit être à jour avec `main`. Le test de santé volontairement cassé a fait échouer les deux jobs de test et GitHub a désactivé le bouton de fusion. Un revert a [rétabli les trois checks](https://github.com/itsaam/vincitasks/actions/runs/46431926171).
+
+![PR GitHub avec deux checks obligatoires en échec et bouton de fusion grisé](preuves/fusion-bloquee-ci.png)
+
+Le badge du README pointe vers le workflow CI. Le groupe `ci-${{ github.ref }}` annule un run en cours lorsqu’un nouveau run démarre sur la même référence.
+
 ## Jour 2 – Build, versionnement et déploiement continu
 
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
