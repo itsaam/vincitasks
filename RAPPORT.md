@@ -24,7 +24,7 @@ Le test de push direct a renvoyé `GH013`. Le commit d’essai a été retiré d
 
 ![Capture du terminal montrant le refus du push direct sur main](preuves/push-direct-refuse.png)
 
-La [PR sur la priorité des tâches](https://github.com/itsaam/vincitasks/pull/2) est ouverte pour la revue. La revue technique indépendante a été réalisée localement. Le commentaire d’un camarade sur GitHub reste à obtenir. Les 6 tests initiaux puis les 8 tests après ajout de la priorité ont réussi sous Python 3.12, ainsi que Ruff. L’API a aussi été vérifiée en HTTP avec une base SQLite existante et redémarrée.
+La [PR sur la priorité des tâches](https://github.com/itsaam/vincitasks/pull/2) a été relue localement, puis approuvée avec un commentaire sur GitHub avant sa fusion. Les 6 tests initiaux puis les 8 tests après ajout de la priorité ont réussi sous Python 3.12, ainsi que Ruff. L’API a aussi été vérifiée en HTTP avec une base SQLite existante et redémarrée.
 
 ## Jour 2 – Build, versionnement et déploiement continu
 
