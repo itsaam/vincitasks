@@ -57,6 +57,18 @@ Le [ruleset](https://github.com/itsaam/vincitasks/rules/28384939) exige `Lint (r
 
 Le badge du README pointe vers le workflow CI. Le groupe `ci-${{ github.ref }}` annule un run en cours lorsqu’un nouveau run démarre sur la même référence.
 
+### Bonus · GitLab CI
+
+Le [projet GitLab](https://gitlab.com/imlost/vincitasks) exécute Ruff avant les tests sur Python 3.11 et 3.12. Le [pipeline de la merge request](https://gitlab.com/imlost/vincitasks/-/pipelines/3133267942) permet de consulter les jobs et les rapports JUnit depuis le projet GitLab, dont l’accès est privé.
+
+| Fonction | GitHub Actions | GitLab CI |
+| --- | --- | --- |
+| Déclenchement | `on.push` et `on.pull_request` filtrent sur `main`. | `workflow.rules` filtre les pushes sur la branche par défaut et les merge requests qui la ciblent. |
+| Jobs et versions | `needs: lint` puis `strategy.matrix` avec `setup-python`. | `stages` et `needs: [lint]`, puis `parallel.matrix` sélectionne les images Docker Python. |
+| Cache pip | `setup-python` gère le cache par version et fichier de dépendances. | `cache.key` combine la version Python et le contenu de `requirements-dev.txt` pour mettre en cache `.cache/pip/`. |
+| Rapports JUnit | `upload-artifact` et `if: always()` rendent le XML téléchargeable. | `artifacts:reports:junit` affiche les résultats dans GitLab et `artifacts:when: always` conserve le XML téléchargeable même si pytest échoue. |
+| Annulation | `concurrency` regroupe les runs par référence. | `workflow.auto_cancel` annule les jobs marqués `interruptible` quand un commit plus récent arrive sur la même référence. |
+
 ## Jour 2 – Build, versionnement et déploiement continu
 
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
