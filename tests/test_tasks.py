@@ -40,3 +40,9 @@ def test_default_priority(client):
     assert resp.status_code == 201
     assert resp.get_json()["priorite"] == "normale"
     assert client.get("/tasks").get_json()[0]["priorite"] == "normale"
+
+
+def test_invalid_priority(client):
+    resp = client.post("/tasks", json={"title": "Préparer la revue", "priorite": "urgente"})
+    assert resp.status_code == 400
+    assert client.get("/tasks").get_json() == []
