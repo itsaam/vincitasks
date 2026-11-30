@@ -20,10 +20,15 @@ def init_db(app):
     app.teardown_appcontext(close_db)
     with app.app_context():
         db = get_db()
+        db.execute("BEGIN IMMEDIATE")
         db.execute(
             "CREATE TABLE IF NOT EXISTS tasks ("
             "id INTEGER PRIMARY KEY AUTOINCREMENT, "
             "title TEXT NOT NULL, "
-            "done INTEGER NOT NULL DEFAULT 0)"
+            "done INTEGER NOT NULL DEFAULT 0, "
+            "priority TEXT NOT NULL DEFAULT 'normale')"
         )
+        columns = db.execute("PRAGMA table_info(tasks)").fetchall()
+        if not any(column["name"] == "priority" for column in columns):
+            db.execute("ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'normale'")
         db.commit()
