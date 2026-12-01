@@ -92,6 +92,24 @@ Les tags `1.0.0` et `sha-de525c1` renvoient le même digest avec `docker buildx 
 sha256:f684f86a2f0cf4bde6a7f7188af0b77579675f7e90fdd70b62cc9e402cfa6919
 ```
 
+#### Captures et artefacts
+
+Le terminal montre la taille des deux images, l’état `healthy`, la réponse de `/health`, l’UID `10001` et la base SQLite dans `/tmp`.
+
+![Terminal des vérifications Docker](preuves/tp2a/docker-local.png)
+
+La version GHCR affiche les deux tags et le digest complet. [Package `1.0.0`](https://github.com/itsaam/vincitasks/pkgs/container/vincitasks/1671228811?tag=1.0.0)
+
+![Package GHCR avec les tags 1.0.0 et sha-de525c1 et leur digest](preuves/tp2a/package-ghcr-1.0.0.png)
+
+Le run de publication du tag `v1.0.0` a réussi. Le fichier `.dockerbuild` est une copie de l’artefact GitHub Actions dont le SHA-256 a été vérifié. [Artefact Buildx](preuves/tp2a/vincitasks-v1.0.0.dockerbuild) · [Run CD](https://github.com/itsaam/vincitasks/actions/runs/46625206590#artifacts)
+
+![Run CD réussi et artefact Buildx](preuves/tp2a/publication-v1.0.0.png)
+
+Les deux rapports JUnit de la PR #7 contiennent chacun huit tests réussis. [Python 3.11](preuves/tp2a/junit-python-3.11.zip) · [Python 3.12](preuves/tp2a/junit-python-3.12.zip) · [Run CI](https://github.com/itsaam/vincitasks/actions/runs/46624921090#artifacts)
+
+![CI de la PR 7 réussie et deux artefacts JUnit](preuves/tp2a/ci-pr-7.png)
+
 ### TP 2B · Déployer en recette et en production
 
 Les deux environnements GitHub autorisent la branche `main` et les tags `v*`. La recette démarre après le build. La production attend la recette et l’approbation de `@itsaam`, seul reviewer pour ce TP réalisé en solo. [Configuration lue depuis l’API GitHub](preuves/tp2bc/environnements.json)
