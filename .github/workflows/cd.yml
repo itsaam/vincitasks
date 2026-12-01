@@ -102,12 +102,12 @@ jobs:
         run: |
           bash scripts/deploy.sh production "$IMAGE"
           bash scripts/smoke-test.sh "$VERSION"
+          commit=$(git rev-parse HEAD)
+          author=$(git log -1 --format=%an)
           {
             echo '### Déploiement en production'
             echo
-            echo '| Image | Version | Commit | Auteur |'
-            echo '| --- | --- | --- | --- |'
-            printf '| `%s` | `%s` | `%s` | `@%s` |\n' "$IMAGE" "$VERSION" "$GITHUB_SHA" "$GITHUB_ACTOR"
+            printf '```text\nImage %s\nVersion %s\nCommit %s\nAuteur %s\n```\n' "$IMAGE" "$VERSION" "$commit" "$author"
           } >> "$GITHUB_STEP_SUMMARY"
 
   release:
