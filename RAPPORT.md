@@ -77,12 +77,20 @@ Le conteneur `vincitasks:local` est passé à l’état `healthy`. Sur le port 8
 
 Tailles affichées par `docker image ls` sur Linux amd64, après avoir construit les deux variantes du même Dockerfile.
 
-| Base | Image | Taille |
+| Base | Image | Espace disque |
 | --- | --- | ---: |
 | `python:3.12-slim` | `vincitasks:local` | 196 Mo |
 | `python:3.12` | `vincitasks:local-full` | 1,62 Go |
 
 Un tag comme `1.0.0` est un nom qui peut être réattribué à une autre image. Un digest `sha256:…` identifie le contenu exact d’un manifeste et permet de récupérer la même image même si le tag change.
+
+Après la fusion de la [PR de conteneurisation](https://github.com/itsaam/vincitasks/pull/7), le tag Git annoté `v1.0.0` a déclenché la publication sur GHCR. Le [workflow de publication](https://github.com/itsaam/vincitasks/actions/runs/46625206590) a réutilisé le cache de build du premier passage sur `main`.
+
+Les tags `1.0.0` et `sha-de525c1` renvoient le même digest avec `docker buildx imagetools inspect`. L’image téléchargée par ce digest a renvoyé `{"status":"ok","version":"1.0.0"}` sur `/health`. [Package GHCR](https://github.com/users/itsaam/packages/container/package/vincitasks)
+
+```text
+sha256:f684f86a2f0cf4bde6a7f7188af0b77579675f7e90fdd70b62cc9e402cfa6919
+```
 
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
