@@ -110,6 +110,38 @@ Les deux rapports JUnit de la PR #7 contiennent chacun huit tests réussis. [Pyt
 
 ![CI de la PR 7 réussie et deux artefacts JUnit](preuves/tp2a/ci-pr-7.png)
 
+### TP 2B · Déployer en recette et en production
+
+Les deux environnements GitHub autorisent la branche `main` et les tags `v*`. La recette démarre après le build. La production attend la recette et l’approbation de `@itsaam`, seul reviewer pour ce TP réalisé en solo. [Configuration lue depuis l’API GitHub](preuves/tp2bc/environnements.json)
+
+Les jobs déploient l’image par digest sur leurs runners et vérifient que `/health` renvoie `ok` avec la version attendue. En local, le script a lancé l’image GHCR `1.0.0` par digest et a bien refusé une version attendue différente.
+
+Après la fusion de la [PR #10](https://github.com/itsaam/vincitasks/pull/10), GitHub a validé la recette et mis la production en attente. L’approbation du compte `@itsaam` a débloqué le job, puis `/health` a renvoyé la version `sha-70610d9`. [Exécution CD sur `main`](https://github.com/itsaam/vincitasks/actions/runs/46658495328)
+
+![GitHub Actions attend l’approbation de production après la réussite de la recette](preuves/tp2bc/production-attente.png)
+
+Le job a écrit dans `GITHUB_STEP_SUMMARY` le digest `sha256:8158d5e361cebd44c617a90064f6f9bad0c776ec1ae9520e2feb512acf7c9197`, la version `sha-70610d9`, le commit `70610d9e98acbec6ebc3bbb9ce7cd73477a50f83` et son auteur `blare`. La page publique du run n’affichait pas le contenu du résumé. La capture ci-dessous montre l’approbation et les données retrouvées dans le journal du job et l’API. [Job de production](https://github.com/itsaam/vincitasks/actions/runs/46658495328/job/142681871460)
+
+![Approbation, test de fumée et données du résumé de production relevées dans GitHub Actions](preuves/tp2bc/production-resultat.png)
+
+### TP 2C · Release et retour arrière
+
+Le 1er décembre 2026 à 13 h 42 min 22 s UTC, GitHub Actions a créé la release `v1.1.0` après l’approbation et le test de fumée en production. L’image `1.1.0` est disponible sur GHCR avec le digest `sha256:cfd3c6cb9905e83e6beef7242b217052d605ae0edda4a40c8e3aa856db930ec6`. [Release `v1.1.0`](https://github.com/itsaam/vincitasks/releases/tag/v1.1.0) · [Run du tag et artefact Buildx](https://github.com/itsaam/vincitasks/actions/runs/46658870761#artifacts)
+
+L’incrément mineur correspond à l’ajout de la livraison automatisée et du rollback sans rupture de l’API. Le champ `priorite`, ajouté au jour 1, était déjà présent dans le tag `v1.0.0`.
+
+![Release GitHub v1.1.0 créée par GitHub Actions avec les notes automatiques](preuves/tp2bc/release-v1.1.0.png)
+
+En simulation locale, j’ai démarré une image de test `1.1.0`, puis rétabli l’image GHCR `1.0.0`. Il s’est écoulé 3,374 s entre le lancement du script de restauration et la réponse attendue de `/health`. Un essai avec un tag inexistant a échoué et le conteneur `1.1.0` a continué de répondre.
+
+![Terminal du déploiement par digest et de la simulation locale du rollback](preuves/tp2bc/essai-local.png)
+
+Pour l’incident simulé sur GitHub Actions, la décision de revenir à `1.0.0` a été prise à 13 h 42 min 33 s UTC. Après approbation, le runner a tiré l’image `1.0.0`. Le test de fumée a réussi à 13 h 43 min 09 s UTC, soit **36 s** après la décision, attente d’approbation comprise. [Exécution du rollback](https://github.com/itsaam/vincitasks/actions/runs/46659219574) · [Horodatages](preuves/tp2bc/rollback-chronologie.json)
+
+![Approbation et succès du rollback GitHub Actions vers la version 1.0.0](preuves/tp2bc/rollback-resultat.png)
+
+Pour réduire le temps de restauration, on peut préparer le déclenchement du rollback avec la dernière version validée déjà sélectionnée et prévenir le reviewer dès que le job attend son approbation.
+
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
 ## Jour 4 – DAST, non-régression, performance du pipeline
