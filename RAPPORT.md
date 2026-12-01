@@ -71,6 +71,19 @@ Le [projet GitLab](https://gitlab.com/imlost/vincitasks) exécute Ruff avant les
 
 ## Jour 2 – Build, versionnement et déploiement continu
 
+### TP 2A · Construire et publier l’image
+
+Le conteneur `vincitasks:local` est passé à l’état `healthy`. Sur le port 8000, `/health` a renvoyé `{"status":"ok","version":"0.0.1-local"}`. Gunicorn tournait avec l’UID `10001`. J’ai créé puis relu une tâche via l’API, avec la base SQLite dans `/tmp/vincitasks.db`.
+
+Tailles affichées par `docker image ls` sur Linux amd64, après avoir construit les deux variantes du même Dockerfile.
+
+| Base | Image | Taille |
+| --- | --- | ---: |
+| `python:3.12-slim` | `vincitasks:local` | 196 Mo |
+| `python:3.12` | `vincitasks:local-full` | 1,62 Go |
+
+Un tag comme `1.0.0` est un nom qui peut être réattribué à une autre image. Un digest `sha256:…` identifie le contenu exact d’un manifeste et permet de récupérer la même image même si le tag change.
+
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
 ## Jour 4 – DAST, non-régression, performance du pipeline
