@@ -92,6 +92,24 @@ Les tags `1.0.0` et `sha-de525c1` renvoient le même digest avec `docker buildx 
 sha256:f684f86a2f0cf4bde6a7f7188af0b77579675f7e90fdd70b62cc9e402cfa6919
 ```
 
+### TP 2B · Déployer en recette et en production
+
+Les deux environnements GitHub autorisent la branche `main` et les tags `v*`. La recette démarre après le build. La production attend la recette et l’approbation de `@itsaam`, seul reviewer pour ce TP réalisé en solo. [Configuration lue depuis l’API GitHub](preuves/tp2bc/environnements.json)
+
+Les jobs déploient l’image par digest sur leurs runners et vérifient que `/health` renvoie `ok` avec la version attendue. En local, le script a lancé l’image GHCR `1.0.0` par digest et a bien refusé une version attendue différente.
+
+### TP 2C · Release et retour arrière
+
+La release `v1.1.0` est prévue après validation de la production. L’incrément mineur correspond à l’ajout de la livraison automatisée et du rollback sans rupture de l’API. Le champ `priorite`, ajouté au jour 1, était déjà présent dans le tag `v1.0.0`.
+
+En simulation locale, j’ai démarré une image de test `1.1.0`, puis rétabli l’image GHCR `1.0.0`. Il s’est écoulé 3,374 s entre le lancement du script de restauration et la réponse attendue de `/health`. Un essai avec un tag inexistant a échoué et le conteneur `1.1.0` a continué de répondre.
+
+![Terminal du déploiement par digest et de la simulation locale du rollback](preuves/tp2bc/essai-local.png)
+
+Pour réduire le temps de restauration, on peut préparer le déclenchement du rollback avec la dernière version validée déjà sélectionnée et prévenir le reviewer dès que le job attend son approbation.
+
+Les captures d’approbation et du résumé de production, la release GitHub et la durée du rollback sur runner seront relevées après la fusion du workflow.
+
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
 ## Jour 4 – DAST, non-régression, performance du pipeline
