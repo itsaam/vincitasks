@@ -14,4 +14,4 @@ fi
 if docker container inspect "$container" >/dev/null 2>&1; then
   docker rm -f "$container"
 fi
-docker run -d --name "$container" --pull=never -p 127.0.0.1:8000:8000 "$image"
+docker run -d --name "$container" --pull=never -p 127.0.0.1:8000:8000 -e SECRET_KEY "$image"
