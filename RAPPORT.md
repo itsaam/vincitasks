@@ -177,4 +177,39 @@ Chaque workflow GitHub déclare `permissions: {}`. Les jobs déclarent leurs dro
 
 Dependabot est configuré pour vérifier chaque semaine les dépendances Python (`pip`), les actions GitHub et l’image Docker. Les propositions de mise à jour sont consultables après activation de la configuration sur `main`. [Suivi Dependabot](https://github.com/itsaam/vincitasks/network/updates)
 
+### TP 3B · Pipeline de sécurité
+
+Le [workflow Security](.github/workflows/security.yml) exécute cinq jobs en parallèle. Il se lance sur les pushes dans `main`, les PR vers `main`, manuellement, et prévoit une exécution le lundi à 6 h UTC. Gitleaks, Bandit, SCA et le scan de l’image sont les quatre contrôles prévus pour bloquer la fusion. Le job Semgrep produit un rapport SARIF et l’envoie à Code scanning. Ses alertes seules ne font pas échouer le scan Semgrep. [GitHub Actions](https://github.com/itsaam/vincitasks/actions/workflows/security.yml) · [Code scanning](https://github.com/itsaam/vincitasks/security/code-scanning)
+
+#### Premier passage sur le code existant
+
+Gitleaks ne détecte pas de secret. Bandit et pip-audit renvoient le code 1. Trivy FS ne détecte aucune vulnérabilité haute ou critique avec correctif dans le dépôt. Le scan de l’image locale renvoie le code 1 pour un paquet Debian. Le SBOM CycloneDX 1.6 local contient 104 composants. Le workflow archive le SBOM et le rapport d’image pendant 90 jours, même lorsque le scan d’image signale une vulnérabilité. [Résultats locaux](preuves/tp3b/resultats-locaux.json)
+
+| Outil | Règle ou CVE | Fichier ou composant | Sévérité |
+| --- | --- | --- | --- |
+| Bandit | `B104` | `wsgi.py:6` | Moyenne |
+| Bandit | `B608` | `app/routes.py:69` | Moyenne, confiance faible |
+| Bandit | `B506` | `app/routes.py:77` | Moyenne |
+| Semgrep | `avoid_app_run_with_bad_host` | `wsgi.py:6` | Avertissement |
+| Semgrep | `tainted-sql-string` | `app/routes.py:69` | Erreur SARIF |
+| Semgrep | `avoid-pyyaml-load` | `app/routes.py:77` | Erreur SARIF |
+| Semgrep | `dependabot-missing-cooldown` | `.github/dependabot.yml:3, 7, 11` | Avertissement |
+| Semgrep | `github-actions-mutable-action-tag` | `.github/workflows/cd.yml:24, 26, 36, 45, 68, 94`, `ci.yml:52`, `rollback.yml:25` | Avertissement |
+| pip-audit | `CVE-2026-27205` | `requirements.txt:1`, Flask | Faible |
+| pip-audit | `CVE-2024-49766` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2024-49767` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2025-66221` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2026-21860` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2026-27199` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2026-102598` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2024-56201` | `requirements.txt:3`, Jinja2 | Moyenne |
+| pip-audit | `CVE-2024-56326` | `requirements.txt:3`, Jinja2 | Moyenne |
+| pip-audit | `CVE-2025-27516` | `requirements.txt:3`, Jinja2 | Moyenne |
+| pip-audit | `CVE-2024-35195` | `requirements.txt:6`, Requests | Moyenne |
+| pip-audit | `CVE-2024-47081` | `requirements.txt:6`, Requests | Moyenne |
+| pip-audit | `CVE-2026-25645` | `requirements.txt:6`, Requests | Moyenne |
+| Trivy image | `CVE-2026-124851` | `libzstd1` dans l’image Debian 13.8 | Haute |
+
+Pip-audit a émis 25 entrées pour 13 CVE distinctes. Les niveaux de sévérité viennent des avis GitHub associés, car pip-audit ne les indique pas. Trivy FS et Trivy image appliquent le même seuil, limité aux alertes hautes et critiques disposant d’un correctif. Les résultats d’image peuvent varier selon le digest de l’image de base et la version de la base Trivy.
+
 ## Jour 4 – DAST, non-régression, performance du pipeline
