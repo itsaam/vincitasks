@@ -11,7 +11,10 @@ ARG APP_VERSION=0.1.0
 ENV APP_VERSION=${APP_VERSION} \
     VINCITASKS_DB=/tmp/vincitasks.db
 
-RUN useradd --uid 10001 --user-group --no-create-home app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade libzstd1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --uid 10001 --user-group --no-create-home app
 COPY --from=build /install/ /usr/local/
 COPY app/ ./app/
 COPY wsgi.py .

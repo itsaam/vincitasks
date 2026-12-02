@@ -177,4 +177,74 @@ Chaque workflow GitHub déclare `permissions: {}`. Les jobs déclarent leurs dro
 
 Dependabot est configuré pour vérifier chaque semaine les dépendances Python (`pip`), les actions GitHub et l’image Docker. Les propositions de mise à jour sont consultables après activation de la configuration sur `main`. [Suivi Dependabot](https://github.com/itsaam/vincitasks/network/updates)
 
+### TP 3B · Pipeline de sécurité
+
+Le [workflow Security](.github/workflows/security.yml) exécute cinq jobs en parallèle. Il se lance sur les pushes dans `main`, les PR vers `main`, manuellement, et prévoit une exécution le lundi à 6 h UTC. Gitleaks, Bandit, SCA et le scan de l’image sont les quatre contrôles prévus pour bloquer la fusion. Le job Semgrep produit un rapport SARIF et l’envoie à Code scanning. Ses alertes seules ne font pas échouer le scan Semgrep. [GitHub Actions](https://github.com/itsaam/vincitasks/actions/workflows/security.yml) · [Code scanning](https://github.com/itsaam/vincitasks/security/code-scanning)
+
+#### Premier passage sur le code existant
+
+Gitleaks ne détecte pas de secret. Bandit et pip-audit renvoient le code 1. Trivy FS ne détecte aucune vulnérabilité haute ou critique avec correctif dans le dépôt. Le scan de l’image locale renvoie le code 1 pour un paquet Debian. Le SBOM CycloneDX 1.6 local contient 104 composants. Le workflow archive le SBOM et le rapport d’image pendant 90 jours, même lorsque le scan d’image signale une vulnérabilité. [Résultats locaux](preuves/tp3b/resultats-locaux.json)
+
+| Outil | Règle ou CVE | Fichier ou composant | Sévérité |
+| --- | --- | --- | --- |
+| Bandit | `B104` | `wsgi.py:6` | Moyenne |
+| Bandit | `B608` | `app/routes.py:69` | Moyenne, confiance faible |
+| Bandit | `B506` | `app/routes.py:77` | Moyenne |
+| Semgrep | `avoid_app_run_with_bad_host` | `wsgi.py:6` | Avertissement |
+| Semgrep | `tainted-sql-string` | `app/routes.py:69` | Erreur SARIF |
+| Semgrep | `avoid-pyyaml-load` | `app/routes.py:77` | Erreur SARIF |
+| Semgrep | `dependabot-missing-cooldown` | `.github/dependabot.yml:3, 7, 11` | Avertissement |
+| Semgrep | `github-actions-mutable-action-tag` | `.github/workflows/cd.yml:24, 26, 36, 45, 68, 94`, `ci.yml:52`, `rollback.yml:25` | Avertissement |
+| pip-audit | `CVE-2026-27205` | `requirements.txt:1`, Flask | Faible |
+| pip-audit | `CVE-2024-49766` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2024-49767` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2025-66221` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2026-21860` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2026-27199` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2026-102598` | `requirements.txt:2`, Werkzeug | Moyenne |
+| pip-audit | `CVE-2024-56201` | `requirements.txt:3`, Jinja2 | Moyenne |
+| pip-audit | `CVE-2024-56326` | `requirements.txt:3`, Jinja2 | Moyenne |
+| pip-audit | `CVE-2025-27516` | `requirements.txt:3`, Jinja2 | Moyenne |
+| pip-audit | `CVE-2024-35195` | `requirements.txt:6`, Requests | Moyenne |
+| pip-audit | `CVE-2024-47081` | `requirements.txt:6`, Requests | Moyenne |
+| pip-audit | `CVE-2026-25645` | `requirements.txt:6`, Requests | Moyenne |
+| Trivy image | `CVE-2026-124851` | `libzstd1` dans l’image Debian 13.8 | Haute |
+
+Pip-audit a émis 25 entrées pour 13 CVE distinctes. Les niveaux de sévérité viennent des avis GitHub associés, car pip-audit ne les indique pas. Trivy FS et Trivy image appliquent le même seuil, limité aux alertes hautes et critiques disposant d’un correctif. Les résultats d’image peuvent varier selon le digest de l’image de base et la version de la base Trivy.
+
+### TP 3C · Remédiation, non-régression et conformité
+
+#### Corrections et vérifications
+
+J’ai écrit les trois tests ciblés avant de modifier le code. Ils ont échoué sur le commit `158d35d`, puis sont passés après correction. Les tests contrôlent la liaison du terme SQL, le choix du chargeur YAML et les paramètres transmis à Flask avec des entrées ordinaires. [Résultats avant et après](preuves/tp3c/non-regression.json)
+
+| Constat | Échec avant correction | Correction et comportement vérifié |
+| --- | --- | --- |
+| Recherche SQL | La requête ne reçoit aucun paramètre séparé. | SQLite reçoit le terme via `?`. Une recherche contenant une apostrophe renvoie la tâche correspondante. |
+| Import YAML | La route choisit le chargeur générique. | `yaml.safe_load` lit les listes de titres. Un document mal formé ou de structure inattendue reçoit un HTTP 400 et ne crée aucune tâche. |
+| Serveur de développement | L’appel à Flask active le débogueur et écoute sur toutes les interfaces. | Le serveur de développement écoute sur `127.0.0.1:8000` et désactive explicitement le débogueur. Le conteneur conserve son entrée Gunicorn. |
+
+Un titre qui ressemble à un nombre ou à une date doit être entre guillemets dans le YAML pour être lu comme une chaîne. Une date invalide reçoit aussi un HTTP 400.
+
+La suite locale passe avec 17 tests. Les versions de Flask, Werkzeug, Jinja2, PyYAML et Requests ont été mises à jour. Pip-audit passe de 13 CVE distinctes à zéro résultat. Bandit passe de trois alertes moyennes à zéro au seuil configuré. Le Dockerfile installe le correctif Debian de `libzstd1` et conserve l’UID `10001`. Trivy image passe d’une alerte haute à zéro alerte haute ou critique avec correctif. Les actions restantes signalées pour leurs tags mutables sont épinglées à des SHA dans CI, CD et Rollback.
+
+Semgrep passe de 14 alertes à trois recommandations de configuration sur le délai d’adoption des mises à jour Dependabot. Le smoke test local sur l’image reconstruite confirme le fonctionnement de `/health`, l’import et la recherche d’un titre et le code 400 sur un document YAML mal formé.
+
+Le fichier `.trivyignore` contient un exemple fictif commenté, avec justification, approbateur et expiration de 14 jours. Aucune exclusion active n’a été nécessaire.
+
+#### Matrice de conformité PSSI
+
+| Règle | Contrôle automatisé | Où dans le pipeline | Preuve produite | Limite ou risque résiduel |
+| --- | --- | --- | --- | --- |
+| R1 | Scan de l’historique Git, hook pre-commit et Push Protection | `Security / Secrets`, hook local et GitHub | Run Gitleaks et capture du commit refusé | La détection repose sur des règles et la révocation sous 24 h reste une procédure humaine. |
+| R2 | PR obligatoire et approbation de l’environnement `production` | Ruleset de `main`, `CD / deploy-production` | PR, historique d’approbation du déploiement | Revue humaine distincte de l’auteur non couverte pour un dépôt solo. Ajouter un second reviewer et interdire sa propre approbation. |
+| R3 | Audit des dépendances et blocage des alertes hautes ou critiques corrigibles | `Security / SCA` et `Security / Image` | Rapports pip-audit et Trivy, checks de fusion | Les bases évoluent. Le workflow CD ne valide pas encore le digest exact qu’il publie. Refaire le contrôle sur cette image avant publication. |
+| R4 | Analyse statique sur PR et blocage Bandit à partir de la gravité moyenne | `Security / SAST (Bandit)` et `Security / SAST (Semgrep)` | Journaux Bandit, rapport SARIF et alertes Code scanning | Semgrep sert au signalement. Les alertes hors du périmètre Bandit demandent une revue ou un contrôle bloquant complémentaire. |
+| R5 | Image minimale, processus sans privilèges root et scan de l’image construite en CI | `Dockerfile` et `Security / Image` | Informations du build, UID en exécution, rapport Trivy | La publication de la même image scannée n’est pas garantie par le CD. Scanner l’image par digest dans le workflow de publication. |
+| R6 | Génération d’un SBOM CycloneDX et rétention de 90 jours | `Security / Image` | Artefact `image-scan-and-sbom` | Le SBOM du workflow Security n’est pas attaché à chaque release. Associer à chaque version un SBOM de son digest publié. |
+| R7 | Jetons à permissions explicites par job et clé stockée dans l’environnement GitHub | Workflows, environnement `production` et Docker | YAML des permissions et présence du secret par son nom | Les droits des comptes humains et les rotations demandent une revue périodique. |
+| R8 | Non couverte | Aucun contrôle de validation ou d’expiration automatisé | Modèle commenté dans `.trivyignore` | Faire approuver les exceptions par le RSSI, puis vérifier leur durée et leur expiration dans la CI. |
+| R9 | Non couverte | Le déploiement en recette vérifie `/health` | Journal du smoke test | Ajouter un contrôle DAST autorisé sur la recette avant le déploiement en production. |
+| R10 | Rétention de 90 jours des journaux Actions et artefacts Security | Réglage GitHub Actions et `upload-artifact` | Dates d’expiration des artefacts | La suppression manuelle d’un run retire ses preuves. Archiver les preuves nécessaires au-delà de 90 jours. |
+
 ## Jour 4 – DAST, non-régression, performance du pipeline
