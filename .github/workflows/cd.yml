@@ -5,6 +5,8 @@ on:
     branches: [main]
     tags: ['v*.*.*']
 
+permissions: {}
+
 jobs:
   image:
     runs-on: ubuntu-latest
@@ -15,7 +17,7 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       image: ${{ format('{0}@{1}', steps.registry.outputs.image, steps.build.outputs.digest) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
 
@@ -59,7 +61,7 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
 
@@ -85,7 +87,7 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
 
@@ -99,7 +101,9 @@ jobs:
         env:
           IMAGE: ${{ needs.image.outputs.image }}
           VERSION: ${{ needs.image.outputs.version }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
         run: |
+          : "${SECRET_KEY:?Production requires its SECRET_KEY environment secret}"
           bash scripts/deploy.sh production "$IMAGE"
           bash scripts/smoke-test.sh "$VERSION"
           commit=$(git rev-parse HEAD)

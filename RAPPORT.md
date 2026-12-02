@@ -144,4 +144,37 @@ Pour réduire le temps de restauration, on peut préparer le déclenchement du r
 
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
+### TP 3A · Chasse aux secrets et durcissement
+
+#### Inventaire initial
+
+| Fichier et ligne | Règle Gitleaks | Vrai secret ou faux positif ? | Justification |
+| --- | --- | --- | --- |
+| Aucune correspondance | — | — | Gitleaks 8.30.1 a analysé 36 commits sur toutes les références locales et a terminé avec le code 0. |
+
+Bandit n’a remonté aucune alerte `B105` sur `app/` et `wsgi.py`. Il a signalé trois alertes d’autres types (`B104`, `B608` et `B506`), à examiner lors du volet SAST. Gitleaks reconnaît des motifs de secrets dans les changements Git, y compris ceux retirés depuis. Bandit analyse l’arbre syntaxique du Python courant. `B105` repère notamment certaines chaînes littérales affectées à des noms qui ressemblent à un mot de passe. Les deux outils ont donc ici le même résultat pour les secrets, avec des périmètres différents.
+
+#### Procédure en cas de secret réel
+
+1. Prévenir immédiatement le RSSI, le responsable du dépôt et le propriétaire du service concerné. Relever l’heure de découverte, les références Git et le service affecté dans le ticket d’incident, en gardant la valeur du secret hors du ticket et des messages.
+2. Révoquer ou désactiver le secret exposé en priorité, au plus tard dans les 24 h prévues par R1. Créer un remplaçant aux droits minimaux, le stocker dans le gestionnaire de secrets, mettre à jour les consommateurs puis vérifier que le remplaçant fonctionne et que l’ancien est rejeté.
+3. Examiner les journaux du fournisseur et de l’application depuis la première exposition possible jusqu’à la révocation. Corréler horaires, adresses, opérations et volumes avec les usages attendus. Conserver les preuves, traiter les accès suspects avec le RSSI et documenter les périodes pour lesquelles les journaux manquent.
+4. Examiner avec le RSSI si une purge coordonnée de l’historique est justifiée. Elle réduit l’exposition dans les références du dépôt, mais change les identifiants de commits et impose de resynchroniser les branches et les clones. Des copies peuvent subsister dans les forks, les caches et les sauvegardes. La révocation reste nécessaire dans tous les cas.
+
+#### Configuration et contrôle des secrets
+
+Dans la version de départ du dépôt, `SECRET_KEY`, `STORAGE_ACCESS_KEY_ID` et `STORAGE_SECRET_ACCESS_KEY` étaient déjà lus depuis l’environnement. Ils ont désormais une chaîne vide comme valeur de repli. La clé de production est enregistrée comme secret de l’environnement GitHub `production`. Le déploiement et le rollback exigent sa présence et `docker run -e SECRET_KEY` transmet la variable au conteneur. J’ai vérifié avec une valeur de test que Flask la reçoit et que le smoke test accepte la version attendue puis rejette une version différente. Le build Docker, Ruff et les 8 tests passent en local.
+
+Le scan initial de l’historique est vert. Retirer une valeur d’un fichier n’efface pas le commit qui l’a introduite. Un scan historique échouerait encore si ce commit contenait une correspondance. `.gitleaksignore` ne comporte aucune empreinte puisque l’inventaire n’en a identifié aucune. Le workflow `Security` s’exécute sur les PR, sur les pushes dans `main` et à la demande. Après le scan de l’action, il parcourt l’historique complet, y compris les différences des commits de fusion, pour couvrir les commits au-delà de la première page de l’API des PR. L’action Gitleaks utilise la version `v3.0.0` sur Node 24, la `v2` de l’énoncé reposant sur Node 20.
+
+Dans un clone local de test, j’ai installé le hook avec `pre-commit install`, puis tenté un commit avec un jeton factice au format GitHub. Le hook a remonté la règle `github-pat`, le commit a renvoyé le code 1 et `HEAD` n’a pas bougé. La valeur est masquée dans la sortie. L’API du dépôt confirme que Secret Scanning et Push Protection sont tous deux activés. [Réglages de sécurité](https://github.com/itsaam/vincitasks/settings/security_analysis)
+
+![Sortie du terminal montrant le refus du commit par Gitleaks](preuves/tp3a/pre-commit-refus.png)
+
+#### Durcissement des workflows et Dependabot
+
+Chaque workflow GitHub déclare `permissions: {}`. Les jobs déclarent leurs droits propres. Par exemple, la publication de l’image a `packages: write`, le déploiement a `packages: read` et Gitleaks a `pull-requests: read` pour lire la liste des commits d’une PR. Les checkouts ne persistent pas les identifiants et `actions/checkout` et `actions/setup-python` sont épinglées à leur SHA complet, avec la version en commentaire. L’entrée du rollback transite par une variable d’environnement et aucune commande `run:` n’interpole directement `github.event`.
+
+Dependabot est configuré pour vérifier chaque semaine les dépendances Python (`pip`), les actions GitHub et l’image Docker. Les propositions de mise à jour sont consultables après activation de la configuration sur `main`. [Suivi Dependabot](https://github.com/itsaam/vincitasks/network/updates)
+
 ## Jour 4 – DAST, non-régression, performance du pipeline

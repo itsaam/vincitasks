@@ -8,6 +8,8 @@ on:
         required: true
         type: string
 
+permissions: {}
+
 jobs:
   rollback:
     runs-on: ubuntu-latest
@@ -16,7 +18,7 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
 
@@ -29,7 +31,9 @@ jobs:
       - name: Restore the selected image
         env:
           VERSION: ${{ inputs.version }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
         run: |
+          : "${SECRET_KEY:?Production requires its SECRET_KEY environment secret}"
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo 'Indiquez un tag de version GHCR, par exemple 1.0.0.' >&2
             exit 1
