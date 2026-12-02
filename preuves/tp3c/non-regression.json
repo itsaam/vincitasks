@@ -1,0 +1,55 @@
+{
+  "baseline_commit": "158d35ddd18832be76b6d4553cb711263db848ed",
+  "pytest_before": {
+    "tests": 3,
+    "failures": 3,
+    "errors": 0,
+    "skipped": 0,
+    "failed_tests": [
+      "test_search_binds_the_term",
+      "test_import_uses_the_safe_yaml_loader",
+      "test_dev_server_stays_local_with_debug_disabled"
+    ]
+  },
+  "pytest_after": {
+    "tests": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "failed_tests": []
+  },
+  "bandit_medium_or_higher": 0,
+  "pip_audit_findings": 0,
+  "trivy_fs_fixable_high_or_critical": 0,
+  "trivy_image_fixable_high_or_critical": 0,
+  "semgrep_rules": [
+    "package_managers.dependabot.dependabot-missing-cooldown.dependabot-missing-cooldown",
+    "package_managers.dependabot.dependabot-missing-cooldown.dependabot-missing-cooldown",
+    "package_managers.dependabot.dependabot-missing-cooldown.dependabot-missing-cooldown"
+  ],
+  "image": {
+    "bom_format": "CycloneDX",
+    "bom_spec_version": "1.6",
+    "components": 104,
+    "runtime_output": [
+      "{",
+      "  \"status\": \"ok\",",
+      "  \"version\": \"tp3c-local\"",
+      "}",
+      "{",
+      "  \"imported\": 1",
+      "}",
+      "[",
+      "  {",
+      "    \"done\": false,",
+      "    \"id\": 1,",
+      "    \"priorite\": \"normale\",",
+      "    \"title\": \"Préparer la recette\"",
+      "  }",
+      "]",
+      "YAML invalide: HTTP 400",
+      "YAML invalide: HTTP 400",
+      "libzstd1:amd64\t1.5.7+dfsg-1+deb13u1"
+    ]
+  }
+}

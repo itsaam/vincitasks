@@ -212,4 +212,39 @@ Gitleaks ne détecte pas de secret. Bandit et pip-audit renvoient le code 1. Tri
 
 Pip-audit a émis 25 entrées pour 13 CVE distinctes. Les niveaux de sévérité viennent des avis GitHub associés, car pip-audit ne les indique pas. Trivy FS et Trivy image appliquent le même seuil, limité aux alertes hautes et critiques disposant d’un correctif. Les résultats d’image peuvent varier selon le digest de l’image de base et la version de la base Trivy.
 
+### TP 3C · Remédiation, non-régression et conformité
+
+#### Corrections et vérifications
+
+J’ai écrit les trois tests ciblés avant de modifier le code. Ils ont échoué sur le commit `158d35d`, puis sont passés après correction. Les tests contrôlent la liaison du terme SQL, le choix du chargeur YAML et les paramètres transmis à Flask avec des entrées ordinaires. [Résultats avant et après](preuves/tp3c/non-regression.json)
+
+| Constat | Échec avant correction | Correction et comportement vérifié |
+| --- | --- | --- |
+| Recherche SQL | La requête ne reçoit aucun paramètre séparé. | SQLite reçoit le terme via `?`. Une recherche contenant une apostrophe renvoie la tâche correspondante. |
+| Import YAML | La route choisit le chargeur générique. | `yaml.safe_load` lit les listes de titres. Un document mal formé ou de structure inattendue reçoit un HTTP 400 et ne crée aucune tâche. |
+| Serveur de développement | L’appel à Flask active le débogueur et écoute sur toutes les interfaces. | Le serveur de développement écoute sur `127.0.0.1:8000` et désactive explicitement le débogueur. Le conteneur conserve son entrée Gunicorn. |
+
+Un titre qui ressemble à un nombre ou à une date doit être entre guillemets dans le YAML pour être lu comme une chaîne. Une date invalide reçoit aussi un HTTP 400.
+
+La suite locale passe avec 17 tests. Les versions de Flask, Werkzeug, Jinja2, PyYAML et Requests ont été mises à jour. Pip-audit passe de 13 CVE distinctes à zéro résultat. Bandit passe de trois alertes moyennes à zéro au seuil configuré. Le Dockerfile installe le correctif Debian de `libzstd1` et conserve l’UID `10001`. Trivy image passe d’une alerte haute à zéro alerte haute ou critique avec correctif. Les actions restantes signalées pour leurs tags mutables sont épinglées à des SHA dans CI, CD et Rollback.
+
+Semgrep passe de 14 alertes à trois recommandations de configuration sur le délai d’adoption des mises à jour Dependabot. Le smoke test local sur l’image reconstruite confirme le fonctionnement de `/health`, l’import et la recherche d’un titre et le code 400 sur un document YAML mal formé.
+
+Le fichier `.trivyignore` contient un exemple fictif commenté, avec justification, approbateur et expiration de 14 jours. Aucune exclusion active n’a été nécessaire.
+
+#### Matrice de conformité PSSI
+
+| Règle | Contrôle automatisé | Où dans le pipeline | Preuve produite | Limite ou risque résiduel |
+| --- | --- | --- | --- | --- |
+| R1 | Scan de l’historique Git, hook pre-commit et Push Protection | `Security / Secrets`, hook local et GitHub | Run Gitleaks et capture du commit refusé | La détection repose sur des règles et la révocation sous 24 h reste une procédure humaine. |
+| R2 | PR obligatoire et approbation de l’environnement `production` | Ruleset de `main`, `CD / deploy-production` | PR, historique d’approbation du déploiement | Revue humaine distincte de l’auteur non couverte pour un dépôt solo. Ajouter un second reviewer et interdire sa propre approbation. |
+| R3 | Audit des dépendances et blocage des alertes hautes ou critiques corrigibles | `Security / SCA` et `Security / Image` | Rapports pip-audit et Trivy, checks de fusion | Les bases évoluent. Le workflow CD ne valide pas encore le digest exact qu’il publie. Refaire le contrôle sur cette image avant publication. |
+| R4 | Analyse statique sur PR et blocage Bandit à partir de la gravité moyenne | `Security / SAST (Bandit)` et `Security / SAST (Semgrep)` | Journaux Bandit, rapport SARIF et alertes Code scanning | Semgrep sert au signalement. Les alertes hors du périmètre Bandit demandent une revue ou un contrôle bloquant complémentaire. |
+| R5 | Image minimale, processus sans privilèges root et scan de l’image construite en CI | `Dockerfile` et `Security / Image` | Informations du build, UID en exécution, rapport Trivy | La publication de la même image scannée n’est pas garantie par le CD. Scanner l’image par digest dans le workflow de publication. |
+| R6 | Génération d’un SBOM CycloneDX et rétention de 90 jours | `Security / Image` | Artefact `image-scan-and-sbom` | Le SBOM du workflow Security n’est pas attaché à chaque release. Associer à chaque version un SBOM de son digest publié. |
+| R7 | Jetons à permissions explicites par job et clé stockée dans l’environnement GitHub | Workflows, environnement `production` et Docker | YAML des permissions et présence du secret par son nom | Les droits des comptes humains et les rotations demandent une revue périodique. |
+| R8 | Non couverte | Aucun contrôle de validation ou d’expiration automatisé | Modèle commenté dans `.trivyignore` | Faire approuver les exceptions par le RSSI, puis vérifier leur durée et leur expiration dans la CI. |
+| R9 | Non couverte | Le déploiement en recette vérifie `/health` | Journal du smoke test | Ajouter un contrôle DAST autorisé sur la recette avant le déploiement en production. |
+| R10 | Rétention de 90 jours des journaux Actions et artefacts Security | Réglage GitHub Actions et `upload-artifact` | Dates d’expiration des artefacts | La suppression manuelle d’un run retire ses preuves. Archiver les preuves nécessaires au-delà de 90 jours. |
+
 ## Jour 4 – DAST, non-régression, performance du pipeline
